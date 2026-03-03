@@ -5,6 +5,7 @@ logs*
 __pycache__/
 *.pyc
 *.rar
+*.bin
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
