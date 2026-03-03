@@ -1,0 +1,94 @@
+
+# model:
+#   # You can set learning rate in the following configuration file.
+#   config: xx/cldm_eps/1_1_3/cldm_eps_200_ddpm.yaml
+#   # Path to the checkpoints or weights you want to resume. At the begining, 
+#   resume: ~
+
+# lightning:
+#   seed: 42
+  
+#   trainer:
+#     accelerator: ddp
+#     precision: 32
+#     # Indices of GPUs used for training.
+#     gpus: [0]
+#     # Path to save logs and checkpoints.
+#     default_root_dir: ./logs2/1_1_3_add_xs_200_eps_ddpm
+#     # Max number of training steps (batches).
+#     max_steps: 100001
+#     # Validation frequency in terms of training steps.
+#     # val_check_interval: 5000
+#     log_every_n_steps: 100
+#     # Accumulate gradients from multiple batches so as to increase batch size.
+#     accumulate_grad_batches: 1
+  
+#   callbacks:
+#     - target: model.callbacks.ImageLogger
+#       params:
+#         # Log frequency of image logger.
+#         log_every_n_steps: 1000
+#         log_start_step: 0
+#         max_images_each_step: 2
+#         log_images_kwargs: ~
+
+#     - target: model.callbacks.ModelCheckpoint
+#       params:
+#         # Frequency of saving checkpoints.
+#         every_n_train_steps: 30000
+#         save_top_k: -1
+#         filename: "{step}"
+model:
+  # ================= 修改点 1：修正路径 =================
+  # 原文是 xx/.../cldm_eps_200_ddpm.yaml (文件名和路径都不对)
+  # 真实路径在 configs/model/stage1/ 下，且文件名是 ddim 不是 ddpm
+  config: configs/model/stage1/1_1_3/cldm_eps_200_ddim.yaml
+  
+  # 如果是刚开始训练，resume 保持波浪号（表示不通过断点恢复）
+  # resume: "/home/shenbin/data/shi/code/ResULIC-main/logs2/1_1_3_add_xs_200_eps_ddpm/lightning_logs/version_1/checkpoints/step=59999.ckpt"
+  resume: ~
+lightning:
+  seed: 42
+  
+  trainer:
+    accelerator: ddp
+    precision: 32
+    # ================= 修改点 2：GPU 设置 =================
+    # 保持 [0] 不变！因为代码里已经锁死 os.environ['CUDA_VISIBLE_DEVICES']='2'
+    # 所以程序看到的“第0号”就是您的物理2号卡。
+    gpus: [0]
+    
+    # 日志保存路径
+    default_root_dir: ./logs2/1_1_3_add_xs_200_eps_ddpm
+    resume_from_checkpoint: "/home/shenbin/data/shi/code/ResULIC-main/logs2/1_1_3_add_xs_200_eps_ddpm/lightning_logs/version_3/checkpoints/step=74999.ckpt"
+    max_steps: 100001
+    log_every_n_steps: 100
+    accumulate_grad_batches: 1
+  
+  callbacks:
+    - target: model.callbacks.ImageLogger
+      params:
+        log_every_n_steps: 1000
+        log_start_step: 0
+        max_images_each_step: 2
+        log_images_kwargs: ~
+
+    - target: model.callbacks.ModelCheckpoint
+      params:
+        every_n_train_steps: 5000
+        save_top_k: -1
+        filename: "{step}"
+
+# ================= 修改点 3：补全数据配置 (Data) =================
+# 原文件中缺失了这部分，导致程序不知道去哪里读图
+data:
+  target: main.DataModuleFromConfig
+  params:
+    batch_size: 32  # A100设16，显存不够就改8或4
+    num_workers: 4
+    wrap: False
+    train:
+      # 指向在 dataset/data_Flicker.py 里定义的类
+      target: dataset.data_Flicker.MyDataset2
+      params:
+        transform: null
